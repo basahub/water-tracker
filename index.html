@@ -5,17 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Water Tracker</title>
 <meta name="description" content="Tap the glass to log water, hit your daily target and keep your streak.">
-<meta name="theme-color" content="#e6f0ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c2224" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#dff0f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#071d25" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Water">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header class="top">
-  <h1>Water Tracker</h1>
-  <button id="openSettings" class="btn quiet" type="button">Settings</button>
+  <div>
+    <h1>Water Tracker</h1>
+    <p id="date" class="date"></p>
+  </div>
+  <button id="openSettings" class="icon" type="button" aria-label="Settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>
+  </button>
 </header>
 
 <div id="banner" class="banner" role="status" hidden>
@@ -30,14 +38,18 @@
   <section class="hero" aria-label="Today">
     <button id="glass" class="glass" type="button">
       <svg viewBox="0 0 220 280" aria-hidden="true">
-        <defs><clipPath id="inside"><path d="M22 14 H198 L178 254 Q177 266 165 266 H55 Q43 266 42 254 Z"/></clipPath></defs>
+        <defs><clipPath id="inside"><path d="M22 14 H198 L178 254 Q177 266 165 266 H55 Q43 266 42 254 Z"/></clipPath>
+          <linearGradient id="waterFill" x1="0" y1="0" x2="0" y2="1"><stop class="stop-top" offset="0"/><stop class="stop-low" offset=".7"/></linearGradient></defs>
         <g clip-path="url(#inside)">
           <rect class="air" width="220" height="280"/>
-          <g id="water" class="water">
+          <path id="drop" d="M110 0 C120 16 126 24 126 33 A16 16 0 0 1 94 33 C94 24 100 16 110 0 Z"/>
+          <g id="water" class="water"><g id="slosh">
             <path class="wave back" d="M-220 6 Q-165 -8 -110 6 T0 6 T110 6 T220 6 T330 6 T440 6 V300 H-220 Z"/>
             <path class="wave" d="M-220 8 Q-165 20 -110 8 T0 8 T110 8 T220 8 T330 8 T440 8 V300 H-220 Z"/>
-          </g>
+          </g></g>
+          <g id="bubbles"><circle class="bubble" cx="78" cy="258" r="5"/><circle class="bubble" cx="132" cy="260" r="3.5"/><circle class="bubble" cx="104" cy="259" r="4"/><circle class="bubble" cx="150" cy="256" r="6"/></g>
         </g>
+        <path class="shine" d="M44 40 L56 180"/>
         <path class="rim" d="M22 14 L42 254 Q43 266 55 266 H165 Q177 266 178 254 L198 14"/>
       </svg>
       <span class="plus" id="glassLabel">+250 ml</span>
@@ -79,9 +91,9 @@
   <span id="toastText"></span><button id="toastUndo" type="button">Undo</button>
 </div>
 
-<dialog id="settings" aria-labelledby="setH">
+<dialog id="settings" class="sheet" aria-labelledby="setH">
   <form id="settingsForm" novalidate>
-    <h2 id="setH">Settings</h2>
+    <h2 id="setH" tabindex="-1" autofocus>Settings</h2>
     <p id="welcome" class="muted">Your weight and age set your daily target. Everything stays in this browser.</p>
 
     <h3>Daily target</h3>
@@ -128,7 +140,7 @@
   </form>
 </dialog>
 
-<dialog id="importDialog" aria-labelledby="impH">
+<dialog id="importDialog" class="sheet" aria-labelledby="impH">
   <h2 id="impH">Import data</h2>
   <p id="impText"></p>
   <p class="muted">Merge adds these drinks to yours and keeps your settings. Replace deletes what is here and uses the file instead.</p>
@@ -139,6 +151,18 @@
   </div>
 </dialog>
 
-<script src="app.js"></script>
+<dialog id="party" class="party" aria-labelledby="partyH">
+  <div class="flood"><svg viewBox="0 0 1600 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q100 0 200 30 T400 30 T600 30 T800 30 T1000 30 T1200 30 T1400 30 T1600 30 V60 H0 Z"/></svg><svg viewBox="0 0 1600 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q100 0 200 30 T400 30 T600 30 T800 30 T1000 30 T1200 30 T1400 30 T1600 30 V60 H0 Z"/></svg></div>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="cheer">
+    <svg class="cup" style="--i:0" viewBox="0 0 220 280" aria-hidden="true"><path d="M22 14 L42 254 Q43 266 55 266 H165 Q177 266 178 254 L198 14"/><path class="tick" pathLength="100" d="M72 142 L100 172 L150 108"/></svg>
+    <h2 id="partyH" style="--i:1">Goal reached!</h2>
+    <p id="partyText" style="--i:2"></p>
+    <p id="partyRun" class="run" style="--i:3"></p>
+    <button id="partyClose" class="btn" style="--i:4" type="button">Done</button>
+  </div>
+</dialog>
+
+<script src="app.js?v=2"></script>
 </body>
 </html>

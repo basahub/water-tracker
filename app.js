@@ -117,8 +117,9 @@ function drink() {
   const before = totals()[dayKey(new Date())] || 0;
   change(s => s.drinks.push(entry));
   hideReminder();
-  const hit = before < target() && before + entry.ml >= target();
-  toast(hit ? 'Target reached for today!' : `Added ${entry.ml} ml`, () => removeDrink(entry));
+  pour(entry.ml);
+  toast(`Added ${entry.ml} ml`, () => removeDrink(entry));
+  if (before < target() && before + entry.ml >= target()) celebrate();
 }
 
 function removeDrink(entry) {
@@ -136,6 +137,120 @@ function toast(text, undo) {
   $('toast').hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+}
+
+/* ---------- Animations ---------- */
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+// A drop falls in, the water sloshes, and the amount floats up.
+function pour(ml) {
+  if (calm.matches || !$('glass').animate) return;
+  $('drop').animate([
+    { transform: 'translateY(-50px)', opacity: 1 },
+    { transform: `translateY(${Math.max(20, waterTop - 20)}px)`, opacity: 1, offset: .95 },
+    { transform: `translateY(${Math.max(20, waterTop - 20)}px)`, opacity: 0 }
+  ], { duration: 330, easing: 'ease-in' });
+  $('slosh').animate([0, 5, -4, 2.5, -1.2, 0].map(a => ({ transform: `rotate(${a}deg)` })),
+    { duration: 1300, delay: 260, easing: 'ease-in-out' });
+  $('glassLabel').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }],
+    { duration: 380, easing: 'ease-out' });
+  const f = el('span', `+${ml}`, 'float');
+  f.setAttribute('aria-hidden', 'true');
+  $('glass').append(f);
+  f.animate([{ transform: 'translateY(20px)', opacity: 0 }, { opacity: 1, offset: .25 }, { transform: 'translateY(-46px)', opacity: 0 }],
+    { duration: 1000, easing: 'ease-out' }).onfinish = () => f.remove();
+}
+
+let countFrame = 0, shownTotal = null;
+function countTo(n) {
+  cancelAnimationFrame(countFrame);
+  const from = shownTotal;
+  shownTotal = n;
+  // Hidden pages get no animation frames, so write the number straight away there.
+  if (from === null || from === n || calm.matches || document.hidden) { $('total').textContent = n.toLocaleString(); return; }
+  const start = performance.now();
+  const step = now => {
+    const p = Math.min(1, Math.max(0, (now - start) / 700));
+    $('total').textContent = Math.round(from + (n - from) * (1 - (1 - p) ** 3)).toLocaleString();
+    if (p < 1) countFrame = requestAnimationFrame(step);
+  };
+  countFrame = requestAnimationFrame(step);
+}
+
+let confettiFrame = 0;
+function confetti() {
+  const c = $('confetti'), g = c.getContext('2d'), scale = Math.min(devicePixelRatio || 1, 2);
+  const w = innerWidth, h = innerHeight;
+  c.width = w * scale;
+  c.height = h * scale;
+  g.scale(scale, scale);
+  const colors = ['#ffd166', '#ff8a5c', '#ffffff', '#8fe0f5', '#7be0b0'];
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const bits = Array.from({ length: 170 }, (_, i) => {
+    const burst = i < 100, side = i % 2 ? 1 : -1;
+    return {
+      wait: burst ? .7 : rand(1, 3.2),
+      x: burst ? w / 2 - side * w * .5 : rand(0, w), y: burst ? h * .75 : -20,
+      vx: burst ? side * rand(.25, 1.1) * Math.min(w, 700) : rand(-30, 30), vy: burst ? -rand(.6, 1.35) * h : rand(60, 160),
+      size: rand(6, 12), spin: rand(-7, 7), turn: rand(0, 6), flip: rand(4, 10),
+      color: colors[i % colors.length], drop: i % 3 === 0
+    };
+  });
+  let last = performance.now(), time = 0;
+  cancelAnimationFrame(confettiFrame);
+  const step = now => {
+    const dt = Math.min(.04, Math.max(0, (now - last) / 1000));
+    last = now;
+    time += dt;
+    g.clearRect(0, 0, w, h);
+    let alive = false;
+    for (const b of bits) {
+      if (b.y > h + 30) continue;
+      alive = true;
+      if (time < b.wait) continue;
+      b.vy = Math.min(b.vy + h * 1.1 * dt, 260);
+      b.vx *= 1 - 1.3 * dt;
+      b.x += b.vx * dt;
+      b.y += b.vy * dt;
+      b.turn += b.spin * dt;
+      g.save();
+      g.translate(b.x, b.y);
+      g.fillStyle = b.color;
+      g.beginPath();
+      if (b.drop) {
+        const r = b.size * .55;
+        g.moveTo(0, -r * 2.2);
+        g.quadraticCurveTo(r * 1.3, -r * .3, r, r * .2);
+        g.arc(0, r * .2, r, 0, Math.PI);
+        g.quadraticCurveTo(-r * 1.3, -r * .3, 0, -r * 2.2);
+      } else {
+        g.rotate(b.turn);
+        g.scale(1, Math.cos(time * b.flip));
+        g.rect(-b.size / 2, -b.size / 3, b.size, b.size * .66);
+      }
+      g.fill();
+      g.restore();
+    }
+    if (alive && $('party').open) confettiFrame = requestAnimationFrame(step);
+  };
+  confettiFrame = requestAnimationFrame(step);
+}
+
+function celebrate() {
+  const sum = totals(), run = streaks(sum).current, party = $('party');
+  $('partyText').textContent = `${sum[dayKey(new Date())].toLocaleString()} ml on ${longDate(new Date())}`;
+  $('partyRun').textContent = run > 1 ? `${run} days in a row` : 'Day 1 of a new streak';
+  party.classList.remove('leaving');
+  if (!party.open) party.showModal();
+  if (!calm.matches) confetti();
+}
+
+function endParty() {
+  const party = $('party');
+  if (party.classList.contains('leaving')) return;
+  party.classList.add('leaving');
+  setTimeout(() => party.close(), calm.matches ? 0 : 650);
 }
 
 /* ---------- Reminders ---------- */
@@ -223,19 +338,28 @@ function el(tag, text, cls) {
   return n;
 }
 
-let shownDay = '';
+const longDate = d => d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' });
+const shortDate = d => d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+
+const TICK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5 8.5 15 16 6"/></svg>';
+let shownDay = '', shownDrinks = null, waterTop = 290;
 function render() {
   const today = dayKey(new Date());
   shownDay = today;
   const sum = totals(), total = sum[today] || 0, goal = target(), left = goal - total;
 
-  $('total').textContent = total.toLocaleString();
+  $('date').textContent = longDate(new Date());
+  countTo(total);
   $('target').textContent = goal.toLocaleString();
   const glasses = Math.ceil(left / state.glass);
   $('left').textContent = left > 0
     ? `${glasses} more ${glasses === 1 ? 'glass' : 'glasses'} to reach today’s target`
-    : 'Target reached for today. Drink more only if you’re thirsty.';
-  $('water').style.transform = `translateY(${total ? 262 - 232 * Math.min(1, total / goal) : 290}px)`;
+    : 'Target reached. Drink more only if you’re thirsty.';
+  waterTop = total ? 262 - 232 * Math.min(1, total / goal) : 290;
+  $('water').style.transform = `translateY(${waterTop}px)`;
+  $('bubbles').style.setProperty('--rise', `${Math.min(0, waterTop - 240)}px`);
+  $('bubbles').style.display = waterTop > 225 ? 'none' : '';
+  $('glass').classList.toggle('done', left <= 0);
   $('glassLabel').textContent = `+${state.glass} ml`;
   $('glass').setAttribute('aria-label', `Log a ${state.glass} ml glass of water`);
   document.querySelectorAll('#sizes input').forEach(i => { i.checked = Number(i.value) === state.glass; });
@@ -249,13 +373,16 @@ function render() {
 
   $('week').replaceChildren(...[6, 5, 4, 3, 2, 1, 0].map(n => {
     const d = daysAgo(n), k = dayKey(d), ml = sum[k] || 0, met = ml >= goalFor(k);
-    const li = el('li', undefined, met ? 'met' : ''), cup = el('div', undefined, 'cup'), fill = el('i');
+    const li = el('li', undefined, n ? '' : 'today'), cup = el('div', undefined, 'cup'), fill = el('i');
     fill.style.height = Math.min(100, ml / goalFor(k) * 100) + '%';
     cup.append(fill);
-    li.append(cup, el('b', (n ? d.toLocaleDateString([], { weekday: 'short' }) : 'Today') + (met ? ' \u2713' : '')), el('small', (ml / 1000).toFixed(1) + ' L'));
-    li.title = `${ml.toLocaleString()} of ${goalFor(k).toLocaleString()} ml${met ? ', target reached' : ''}`;
+    if (met) cup.insertAdjacentHTML('beforeend', TICK);
+    li.append(cup, el('b', (n ? d.toLocaleDateString([], { weekday: 'short' }) : 'Today')), el('span', shortDate(d)), el('small', (ml / 1000).toFixed(1) + ' L'));
+    li.title = `${longDate(d)}: ${ml.toLocaleString()} of ${goalFor(k).toLocaleString()} ml${met ? ', target reached' : ''}`;
     return li;
   }));
+
+  $('week').classList.toggle('still', shownDrinks !== null);   // only fill up on first load
 
   const mine = state.drinks.filter(d => dayKey(new Date(d.t)) === today).reverse();
   $('empty').hidden = mine.length > 0;
@@ -264,9 +391,11 @@ function render() {
     b.type = 'button';
     b.setAttribute('aria-label', `Remove ${d.ml} ml at ${clock(d.t)}`);
     b.onclick = () => removeDrink(d);
+    if (shownDrinks !== null && mine.length > shownDrinks && d === mine[0]) li.className = 'new';
     li.append(el('time', clock(d.t)), el('span', `${d.ml} ml`), b);
     return li;
   }));
+  shownDrinks = mine.length;
   renderReminders();
 }
 
@@ -403,10 +532,14 @@ $('sizes').append(...SIZES.map(ml => {
   const label = el('label'), input = el('input');
   Object.assign(input, { type: 'radio', name: 'size', value: ml });
   input.onchange = () => change(s => { s.glass = ml; });
-  label.append(input, el('span', `${ml} ml`));
+  const text = el('span', String(ml));
+  text.append(' ', el('small', 'ml'));
+  label.append(input, text);
   return label;
 }));
 $('glass').onclick = drink;
+$('partyClose').onclick = endParty;
+$('party').addEventListener('cancel', e => { e.preventDefault(); endParty(); });
 $('bannerDrink').onclick = drink;
 $('bannerLater').onclick = hideReminder;
 $('remToggle').onclick = () => setReminders(!state.reminders.on);
