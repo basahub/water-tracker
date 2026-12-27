@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Water Tracker</title>
+<meta name="description" content="Tap the glass to log water, hit your daily target and keep your streak.">
+<meta name="theme-color" content="#e6f0ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c2224" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Water Tracker</h1>
+  <button id="openSettings" class="btn quiet" type="button">Settings</button>
+</header>
+
+<div id="banner" class="banner" role="status" hidden>
+  <span>Time for some water.</span>
+  <span class="row">
+    <button id="bannerDrink" class="btn solid" type="button">I drank a glass</button>
+    <button id="bannerLater" class="btn quiet" type="button">Later</button>
+  </span>
+</div>
+
+<main>
+  <section class="hero" aria-label="Today">
+    <button id="glass" class="glass" type="button">
+      <svg viewBox="0 0 220 280" aria-hidden="true">
+        <defs><clipPath id="inside"><path d="M22 14 H198 L178 254 Q177 266 165 266 H55 Q43 266 42 254 Z"/></clipPath></defs>
+        <g clip-path="url(#inside)">
+          <rect class="air" width="220" height="280"/>
+          <g id="water" class="water">
+            <path class="wave back" d="M-220 6 Q-165 -8 -110 6 T0 6 T110 6 T220 6 T330 6 T440 6 V300 H-220 Z"/>
+            <path class="wave" d="M-220 8 Q-165 20 -110 8 T0 8 T110 8 T220 8 T330 8 T440 8 V300 H-220 Z"/>
+          </g>
+        </g>
+        <path class="rim" d="M22 14 L42 254 Q43 266 55 266 H165 Q177 266 178 254 L198 14"/>
+      </svg>
+      <span class="plus" id="glassLabel">+250 ml</span>
+    </button>
+    <p class="amount"><strong id="total">0</strong> <span>of <span id="target">0</span> ml</span></p>
+    <p id="left" class="muted"></p>
+    <fieldset class="sizes">
+      <legend>Glass size</legend>
+      <div id="sizes" class="row"></div>
+    </fieldset>
+  </section>
+
+  <div class="side">
+    <section aria-labelledby="streakH">
+      <h2 id="streakH">Streak</h2>
+      <p class="streak"><strong id="streak">0</strong> <span id="streakUnit">days</span></p>
+      <p id="streakNote" class="muted"></p>
+      <ol id="week" class="week" aria-label="Last 7 days"></ol>
+    </section>
+
+    <section aria-labelledby="remH">
+      <div class="split">
+        <h2 id="remH">Reminders</h2>
+        <button id="remToggle" class="switch" type="button" role="switch" aria-checked="false" aria-labelledby="remH"><i></i></button>
+      </div>
+      <p id="remStatus"></p>
+      <p id="remHelp" class="muted"></p>
+    </section>
+
+    <section aria-labelledby="logH">
+      <h2 id="logH">Today’s drinks</h2>
+      <p id="empty" class="muted">Nothing logged yet. Tap the glass after your first drink.</p>
+      <ul id="log" class="log"></ul>
+    </section>
+  </div>
+</main>
+
+<div id="toast" class="toast" role="status" hidden>
+  <span id="toastText"></span><button id="toastUndo" type="button">Undo</button>
+</div>
+
+<dialog id="settings" aria-labelledby="setH">
+  <form id="settingsForm" novalidate>
+    <h2 id="setH">Settings</h2>
+    <p id="welcome" class="muted">Your weight and age set your daily target. Everything stays in this browser.</p>
+
+    <h3>Daily target</h3>
+    <div class="grid">
+      <label>Weight
+        <span class="joined"><input id="weight" type="number" inputmode="decimal" min="1" step="any" required>
+        <select id="unit" aria-label="Weight unit"><option value="kg">kg</option><option value="lb">lb</option></select></span>
+      </label>
+      <label>Age <input id="age" type="number" inputmode="numeric" min="4" max="120" step="1" required></label>
+    </div>
+    <p id="calc" class="calc" aria-live="polite"></p>
+    <label class="check"><input id="useCustom" type="checkbox"> Set my own target instead</label>
+    <label id="customWrap" hidden>Target in ml <input id="custom" type="number" inputmode="numeric" min="500" max="6000" step="50"></label>
+    <p class="muted small">This is a general estimate. If you are pregnant, or have a heart or kidney condition, use the target your doctor gives you.</p>
+
+    <h3>Reminders</h3>
+    <div class="grid three">
+      <label>Every
+        <select id="interval">
+          <option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option>
+          <option value="90">1½ hours</option><option value="120">2 hours</option><option value="180">3 hours</option>
+        </select></label>
+      <label>From <input id="from" type="time" required></label>
+      <label>Until <input id="until" type="time" required></label>
+    </div>
+    <button id="testNote" class="btn quiet" type="button">Send a test notification</button>
+    <p id="testResult" class="muted small" role="status"></p>
+
+    <div id="dataBox">
+      <h3>Your data</h3>
+      <div class="row">
+        <button id="exportBtn" class="btn quiet" type="button">Export data</button>
+        <button id="importBtn" class="btn quiet" type="button">Import data</button>
+        <input id="importFile" type="file" accept=".json,application/json" aria-label="Import file" hidden>
+      </div>
+      <p id="dataResult" class="muted small" role="status"></p>
+    </div>
+
+    <p id="formError" class="error" role="alert"></p>
+    <div class="row end">
+      <button id="cancel" class="btn quiet" type="button">Cancel</button>
+      <button class="btn solid" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importDialog" aria-labelledby="impH">
+  <h2 id="impH">Import data</h2>
+  <p id="impText"></p>
+  <p class="muted">Merge adds these drinks to yours and keeps your settings. Replace deletes what is here and uses the file instead.</p>
+  <div class="row end">
+    <button id="impCancel" class="btn quiet" type="button">Cancel</button>
+    <button id="impReplace" class="btn quiet" type="button">Replace</button>
+    <button id="impMerge" class="btn solid" type="button">Merge</button>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>
