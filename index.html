@@ -13,7 +13,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="top">
@@ -83,6 +83,7 @@
       <h2 id="logH">Today’s drinks</h2>
       <p id="empty" class="muted">Nothing logged yet. Tap the glass after your first drink.</p>
       <ul id="log" class="log"></ul>
+      <button id="openPast" class="btn quiet wide" type="button">Add a drink for an earlier date</button>
     </section>
   </div>
 </main>
@@ -140,6 +141,26 @@
   </form>
 </dialog>
 
+<dialog id="past" class="sheet" aria-labelledby="pastH">
+  <form id="pastForm" novalidate>
+    <h2 id="pastH" tabindex="-1" autofocus>Add an earlier drink</h2>
+    <div class="grid">
+      <label class="full">Date <input id="pastDate" type="date" required></label>
+      <label>Time <input id="pastTime" type="time" required></label>
+      <label>Amount in ml <input id="pastMl" type="number" inputmode="numeric" min="1" max="5000" step="1" required></label>
+    </div>
+    <p id="pastError" class="error" role="alert"></p>
+    <p id="pastDone" class="calc" role="status"></p>
+    <div class="row end">
+      <button id="pastClose" class="btn quiet" type="button">Close</button>
+      <button class="btn solid" type="submit">Add drink</button>
+    </div>
+  </form>
+  <h3 id="pastDay"></h3>
+  <p id="pastTotal" class="muted"></p>
+  <ul id="pastLog" class="log"></ul>
+</dialog>
+
 <dialog id="importDialog" class="sheet" aria-labelledby="impH">
   <h2 id="impH">Import data</h2>
   <p id="impText"></p>
@@ -163,6 +184,6 @@
   </div>
 </dialog>
 
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

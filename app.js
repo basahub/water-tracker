@@ -129,6 +129,55 @@ function removeDrink(entry) {
   });
 }
 
+/* ---------- Drinks for an earlier date ---------- */
+
+const isDay = s => /^\d{4}-\d\d-\d\d$/.test(s);
+const noon = key => { const [y, m, d] = key.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+
+function openPast() {
+  $('pastDate').max = dayKey(new Date());
+  $('pastDate').value = dayKey(daysAgo(1));
+  $('pastTime').value = '12:00';
+  $('pastMl').value = state.glass;
+  $('pastError').textContent = $('pastDone').textContent = '';
+  renderPast();
+  $('past').showModal();
+}
+
+function addPast(e) {
+  e.preventDefault();
+  const day = $('pastDate').value, time = $('pastTime').value, ml = $('pastMl').valueAsNumber, today = dayKey(new Date());
+  const when = isDay(day) && isTime(time) ? at(noon(day), time) : null;
+  const error = !isDay(day) || day < '2000-01-01' ? 'Choose a date.'
+    : day > today ? 'Choose today or an earlier date.'
+    : !when ? 'Enter a time.'
+    : when > new Date() ? 'That time hasn’t come yet. Enter an earlier time.'
+    : !isNum(ml, 1, 5000) ? 'Enter an amount between 1 and 5,000 ml.' : '';
+  $('pastError').textContent = error;
+  $('pastDone').textContent = '';
+  if (error) return;
+  const before = totals()[today] || 0, entry = { t: when.getTime(), ml: Math.round(ml) };
+  change(s => {
+    while (s.drinks.some(d => d.t === entry.t)) entry.t++;      // two drinks at the same minute stay separate
+    s.drinks.push(entry);
+    s.drinks.sort((a, b) => a.t - b.t);
+    if (day !== today && !s.goals[day]) s.goals[day] = target();
+  });
+  $('pastDone').textContent = `Added ${entry.ml.toLocaleString()} ml on ${longDate(when)}.`;
+  if (day === today && before < target() && before + entry.ml >= target()) { $('past').close(); celebrate(); }
+}
+
+// The chosen day's total and drinks, so a mistake can be removed later too.
+function renderPast() {
+  const day = $('pastDate').value, ok = isDay(day);
+  const list = ok ? state.drinks.filter(d => dayKey(new Date(d.t)) === day).reverse() : [];
+  $('pastDay').textContent = ok ? longDate(noon(day)) : '';
+  $('pastTotal').textContent = !ok ? '' : list.length
+    ? `${list.reduce((n, d) => n + d.ml, 0).toLocaleString()} of ${goalFor(day).toLocaleString()} ml`
+    : 'Nothing logged on this day.';
+  $('pastLog').replaceChildren(...list.map(d => drinkRow(d, () => { $('pastDone').textContent = `Removed ${d.ml} ml.`; })));
+}
+
 let toastTimer;
 function toast(text, undo) {
   $('toastText').textContent = text;
@@ -387,16 +436,22 @@ function render() {
   const mine = state.drinks.filter(d => dayKey(new Date(d.t)) === today).reverse();
   $('empty').hidden = mine.length > 0;
   $('log').replaceChildren(...mine.map(d => {
-    const li = el('li'), b = el('button', 'Remove');
-    b.type = 'button';
-    b.setAttribute('aria-label', `Remove ${d.ml} ml at ${clock(d.t)}`);
-    b.onclick = () => removeDrink(d);
+    const li = drinkRow(d);
     if (shownDrinks !== null && mine.length > shownDrinks && d === mine[0]) li.className = 'new';
-    li.append(el('time', clock(d.t)), el('span', `${d.ml} ml`), b);
     return li;
   }));
   shownDrinks = mine.length;
+  if ($('past').open) renderPast();
   renderReminders();
+}
+
+function drinkRow(d, after = () => {}) {
+  const li = el('li'), b = el('button', 'Remove');
+  b.type = 'button';
+  b.setAttribute('aria-label', `Remove ${d.ml} ml at ${clock(d.t)}`);
+  b.onclick = () => { removeDrink(d); after(); };
+  li.append(el('time', clock(d.t)), el('span', `${d.ml} ml`), b);
+  return li;
 }
 
 function renderReminders() {
@@ -544,6 +599,10 @@ $('bannerDrink').onclick = drink;
 $('bannerLater').onclick = hideReminder;
 $('remToggle').onclick = () => setReminders(!state.reminders.on);
 $('openSettings').onclick = openSettings;
+$('openPast').onclick = openPast;
+$('pastForm').addEventListener('submit', addPast);
+$('pastDate').addEventListener('input', () => { $('pastError').textContent = $('pastDone').textContent = ''; renderPast(); });
+$('pastClose').onclick = () => $('past').close();
 $('cancel').onclick = () => $('settings').close();
 for (const id of ['weight', 'unit', 'age', 'useCustom']) $(id).addEventListener('input', renderCalc);
 

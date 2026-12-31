@@ -141,9 +141,13 @@ dialog { color: var(--ink); }
 .sheet label { display: block; font-weight: 600; font-size: .9375rem; }
 /* 16px text stops iPhone Safari zooming in when a field is tapped. */
 .sheet input:not([type=checkbox]):not([type=file]), .sheet select { width: 100%; min-width: 0; height: 48px; margin-top: 4px; padding: 8px 12px; border: 1.5px solid var(--muted); border-radius: 12px; background: var(--bg); font-size: 1rem; font-weight: 400; }
-.sheet input[type=time] { -webkit-appearance: none; appearance: none; text-align: left; }
+.sheet input[type=time], .sheet input[type=date] { -webkit-appearance: none; appearance: none; text-align: left; }
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 12px; }
 .grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sheet input::-webkit-date-and-time-value { text-align: left; }
+.grid .full { grid-column: 1 / -1; }
+.wide { width: 100%; margin-top: 14px; }
+#past .error:empty { margin: 0; }
 .joined { display: flex; gap: 6px; }
 .sheet .joined select { flex: none; width: 70px; padding: 8px 4px 8px 10px; }
 .calc { font-weight: 600; }
